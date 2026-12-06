@@ -1,0 +1,169 @@
+// MUSE_USAGE_WIDGET v1
+// Muse 週間使用率ウィジェット (Scriptable)
+// データは Gist の usage.json (raw URL) から読む。読み取り専用。
+// パラメータ (ウィジェット編集のパラメータ欄): 空欄=標準 / 2=ガラス風 / 3=ダーク
+
+const DATA_URL = "https://raw.githubusercontent.com/hsj2098-tech/muse-wejet/main/usage.json";
+const CACHE_NAME = "muse_usage_cache.json";
+
+async function loadData() {
+  try {
+    const req = new Request(DATA_URL);
+    req.timeoutInterval = 10;
+    const data = await req.loadJSON();
+    try {
+      const fm = FileManager.local();
+      const path = fm.joinPath(fm.documentsDirectory(), CACHE_NAME);
+      fm.writeString(path, JSON.stringify(data));
+    } catch (e) {}
+    return data;
+  } catch (e) {
+    try {
+      const fm = FileManager.local();
+      const path = fm.joinPath(fm.documentsDirectory(), CACHE_NAME);
+      if (fm.fileExists(path)) return JSON.parse(fm.readString(path));
+    } catch (e2) {}
+    return null;
+  }
+}
+
+function drawBar(percent, width, height, fg, bg) {
+  const ctx = new DrawContext();
+  ctx.size = new Size(width, height);
+  ctx.opaque = false;
+  ctx.respectScreenScale = true;
+  const bgPath = new Path();
+  bgPath.addRoundedRect(new Rect(0, 0, width, height), height / 2, height / 2);
+  ctx.addPath(bgPath);
+  ctx.setFillColor(bg);
+  ctx.fillPath();
+  const w = Math.max(height, Math.round(width * Math.min(100, Math.max(0, percent)) / 100));
+  const fgPath = new Path();
+  fgPath.addRoundedRect(new Rect(0, 0, w, height), height / 2, height / 2);
+  ctx.addPath(fgPath);
+  ctx.setFillColor(fg);
+  ctx.fillPath();
+  return ctx.getImage();
+}
+
+function drawFace(size) {
+  const ctx = new DrawContext();
+  ctx.size = new Size(size, size);
+  ctx.opaque = false;
+  ctx.respectScreenScale = true;
+  const p = new Path();
+  p.addEllipse(new Rect(1, 1, size - 2, size - 2));
+  ctx.addPath(p);
+  ctx.setFillColor(new Color("#f7c8d8"));
+  ctx.fillPath();
+  ctx.setStrokeColor(new Color("#d16a92", 0.9));
+  ctx.setLineWidth(2);
+  ctx.strokePath();
+  return ctx.getImage();
+}
+
+function theme(param) {
+  if (param === "3") {
+    return {
+      bg: new Color("#17181c"),
+      text: new Color("#f5f5f7"),
+      sub: new Color("#a1a1a6"),
+      barBg: new Color("#3a3a3f"),
+      barFg: new Color("#ff7eb0"),
+    };
+  }
+  if (param === "2") {
+    return {
+      bg: new Color("#ffffff", 0.55),
+      text: new Color("#1c1c1e"),
+      sub: new Color("#5a5a5e"),
+      barBg: new Color("#000000", 0.12),
+      barFg: new Color("#e7548f"),
+    };
+  }
+  return {
+    bg: new Color("#fdf3f7"),
+    text: new Color("#1c1c1e"),
+    sub: new Color("#6e6e73"),
+    barBg: new Color("#f3d3e0"),
+    barFg: new Color("#e7548f"),
+  };
+}
+
+function buildWidget(data, family, param) {
+  const t = theme(param);
+  const w = new ListWidget();
+  w.backgroundColor = t.bg;
+  const remaining = data ? data.remaining_percent : null;
+  const used = data ? data.used_percent : null;
+
+  if (family === "medium") {
+    const title = w.addText("Muse 週間使用率");
+    title.font = Font.semiboldSystemFont(13);
+    title.textColor = t.sub;
+    w.addSpacer(6);
+    const row = w.addStack();
+    row.layoutHorizontally();
+    row.centerAlignContent();
+    const face = row.addImage(drawFace(44));
+    face.imageSize = new Size(44, 44);
+    row.addSpacer(10);
+    const big = row.addText(remaining != null ? `残り ${remaining}%` : "残り --%");
+    big.font = Font.boldSystemFont(34);
+    big.textColor = t.text;
+    w.addSpacer(8);
+    const bar = w.addImage(drawBar(remaining != null ? remaining : 0, 300, 14, t.barFg, t.barBg));
+    bar.imageSize = new Size(300, 14);
+    w.addSpacer(8);
+    const detail = w.addText(
+      data
+        ? `使用済み ${used}% ・ リセット ${data.reset_label} ・ 更新 ${data.updated_label}`
+        : "データを取得できませんでした"
+    );
+    detail.font = Font.systemFont(11);
+    detail.textColor = t.sub;
+    detail.lineLimit = 2;
+  } else {
+    const row = w.addStack();
+    row.layoutHorizontally();
+    row.centerAlignContent();
+    const face = row.addImage(drawFace(30));
+    face.imageSize = new Size(30, 30);
+    row.addSpacer(6);
+    const label = row.addText("Muse");
+    label.font = Font.semiboldSystemFont(12);
+    label.textColor = t.sub;
+    w.addSpacer(6);
+    const big = w.addText(remaining != null ? `${remaining}%` : "--%");
+    big.font = Font.boldSystemFont(40);
+    big.textColor = t.text;
+    const cap = w.addText("残り（週間）");
+    cap.font = Font.systemFont(11);
+    cap.textColor = t.sub;
+    w.addSpacer(6);
+    const bar = w.addImage(drawBar(remaining != null ? remaining : 0, 130, 12, t.barFg, t.barBg));
+    bar.imageSize = new Size(130, 12);
+    w.addSpacer(6);
+    const reset = w.addText(data ? `リセット ${data.reset_label}` : "取得失敗");
+    reset.font = Font.systemFont(10);
+    reset.textColor = t.sub;
+    reset.lineLimit = 1;
+  }
+
+  w.refreshAfterDate = new Date(Date.now() + 30 * 60 * 1000);
+  return w;
+}
+
+const data = await loadData();
+const family = config.widgetFamily || "small";
+const param = (args.widgetParameter || "").trim();
+const widget = buildWidget(data, family === "medium" ? "medium" : "small", param);
+
+if (config.runsInWidget) {
+  Script.setWidget(widget);
+} else if (family === "medium") {
+  await widget.presentMedium();
+} else {
+  await widget.presentSmall();
+}
+Script.complete();
