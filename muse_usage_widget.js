@@ -86,6 +86,47 @@ function drawFace(size) {
   return ctx.getImage();
 }
 
+
+function drawChart(history, t) {
+  const W = 300, H = 84, PAD = 6;
+  const now = Date.now();
+  const from = now - 24 * 60 * 60 * 1000;
+  const pts = (history || []).filter((p) => p.ts >= from && p.ts <= now + 5 * 60 * 1000);
+  const ctx = new DrawContext();
+  ctx.size = new Size(W, H);
+  ctx.opaque = false;
+  ctx.respectScreenScale = true;
+  // 50% guide
+  ctx.setStrokeColor(t.barBg);
+  ctx.setLineWidth(1);
+  const guide = new Path();
+  const gy = PAD + (H - 2 * PAD) * 0.5;
+  guide.move(new Point(PAD, gy));
+  guide.addLine(new Point(W - PAD, gy));
+  ctx.addPath(guide);
+  ctx.strokePath();
+  if (pts.length < 2) return ctx.getImage();
+  const x = (ts) => PAD + (W - 2 * PAD) * (ts - from) / (24 * 60 * 60 * 1000);
+  const y = (u) => PAD + (H - 2 * PAD) * (1 - Math.min(100, Math.max(0, u)) / 100);
+  const line = new Path();
+  pts.forEach((p, i) => {
+    const pt = new Point(x(p.ts), y(p.used));
+    if (i === 0) line.move(pt); else line.addLine(pt);
+  });
+  ctx.addPath(line);
+  ctx.setStrokeColor(t.barFg);
+  ctx.setLineWidth(2);
+  ctx.strokePath();
+  ctx.setFillColor(t.barFg);
+  pts.forEach((p) => {
+    const dot = new Path();
+    dot.addEllipse(new Rect(x(p.ts) - 2.5, y(p.used) - 2.5, 5, 5));
+    ctx.addPath(dot);
+    ctx.fillPath();
+  });
+  return ctx.getImage();
+}
+
 function theme(param) {
   if (param === "3") {
     return {
@@ -153,6 +194,13 @@ function buildWidget(data, family, param, avatarImg) {
     detail.font = Font.systemFont(11);
     detail.textColor = t.sub;
     detail.lineLimit = 2;
+    w.addSpacer(6);
+    const cap2 = w.addText("24時間の使用率推移");
+    cap2.font = Font.semiboldSystemFont(11);
+    cap2.textColor = t.sub;
+    w.addSpacer(2);
+    const chart = w.addImage(drawChart(data ? data.history : null, t));
+    chart.imageSize = new Size(300, 84);
   } else {
     const row = w.addStack();
     row.layoutHorizontally();
