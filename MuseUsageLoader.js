@@ -17,7 +17,7 @@ async function main() {
   }
   const fm = FileManager.local();
   const dir = fm.documentsDirectory();
-  const names = fm.listContents(dir).filter((n) => n.endsWith(".js"));
+  const names = fm.listContents(dir).filter((n) => n.endsWith(".js") && !n.includes("Loader"));
   let updated = 0;
   for (const name of names) {
     const path = fm.joinPath(dir, name);
