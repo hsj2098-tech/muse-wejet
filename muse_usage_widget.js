@@ -4,6 +4,8 @@
 // パラメータ (ウィジェット編集のパラメータ欄): 空欄=標準 / 2=ガラス風 / 3=ダーク
 
 const DATA_URL = "https://raw.githubusercontent.com/hsj2098-tech/muse-wejet/main/usage.json";
+const AVATAR_URL = "https://raw.githubusercontent.com/hsj2098-tech/muse-wejet/main/avatar.json";
+const AVATAR_CACHE = "muse_usage_avatar.jpg";
 const CACHE_NAME = "muse_usage_cache.json";
 
 async function loadData() {
@@ -25,6 +27,28 @@ async function loadData() {
     } catch (e2) {}
     return null;
   }
+}
+
+
+async function loadAvatar() {
+  const fm = FileManager.local();
+  const cachePath = fm.joinPath(fm.documentsDirectory(), AVATAR_CACHE);
+  try {
+    const req = new Request(AVATAR_URL);
+    req.timeoutInterval = 10;
+    const j = await req.loadJSON();
+    if (j && j.avatar_b64) {
+      const img = Image.fromData(Data.fromBase64String(j.avatar_b64));
+      if (img) {
+        try { fm.writeImage(cachePath, img); } catch (e) {}
+        return img;
+      }
+    }
+  } catch (e) {}
+  try {
+    if (fm.fileExists(cachePath)) return fm.readImage(cachePath);
+  } catch (e2) {}
+  return null;
 }
 
 function drawBar(percent, width, height, fg, bg) {
@@ -90,7 +114,7 @@ function theme(param) {
   };
 }
 
-function buildWidget(data, family, param) {
+function buildWidget(data, family, param, avatarImg) {
   const t = theme(param);
   const w = new ListWidget();
   w.backgroundColor = t.bg;
@@ -105,8 +129,14 @@ function buildWidget(data, family, param) {
     const row = w.addStack();
     row.layoutHorizontally();
     row.centerAlignContent();
-    const face = row.addImage(drawFace(44));
-    face.imageSize = new Size(44, 44);
+    if (avatarImg) {
+      const av = row.addImage(avatarImg);
+      av.imageSize = new Size(52, 52);
+      av.cornerRadius = 10;
+    } else {
+      const face = row.addImage(drawFace(44));
+      face.imageSize = new Size(44, 44);
+    }
     row.addSpacer(10);
     const big = row.addText(remaining != null ? `残り ${remaining}%` : "残り --%");
     big.font = Font.boldSystemFont(34);
@@ -127,8 +157,14 @@ function buildWidget(data, family, param) {
     const row = w.addStack();
     row.layoutHorizontally();
     row.centerAlignContent();
-    const face = row.addImage(drawFace(30));
-    face.imageSize = new Size(30, 30);
+    if (avatarImg) {
+      const av = row.addImage(avatarImg);
+      av.imageSize = new Size(34, 34);
+      av.cornerRadius = 8;
+    } else {
+      const face = row.addImage(drawFace(30));
+      face.imageSize = new Size(30, 30);
+    }
     row.addSpacer(6);
     const label = row.addText("Muse");
     label.font = Font.semiboldSystemFont(12);
@@ -157,7 +193,8 @@ function buildWidget(data, family, param) {
 const data = await loadData();
 const family = config.widgetFamily || "small";
 const param = (args.widgetParameter || "").trim();
-const widget = buildWidget(data, family === "medium" ? "medium" : "small", param);
+const avatarImg = await loadAvatar();
+const widget = buildWidget(data, family === "medium" ? "medium" : "small", param, avatarImg);
 
 if (config.runsInWidget) {
   Script.setWidget(widget);
