@@ -1,7 +1,17 @@
 {
-  "remaining_percent": 18,
-  "used_percent": 82,
-  "reset_label": "12/9(水) 8:39",
-  "updated_label": "12/6 13:32",
-  "plan_label": "free weekly"
+ "remaining_percent": 18,
+ "used_percent": 82,
+ "reset_label": "12/9(水) 8:39",
+ "updated_label": "12/6 14:40",
+ "plan_label": "free weekly",
+ "history": [
+  {
+   "ts": 1796531520000,
+   "used": 82
+  },
+  {
+   "ts": 1796535600000,
+   "used": 82
+  }
+ ]
 }
