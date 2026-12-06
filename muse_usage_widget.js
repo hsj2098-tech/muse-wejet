@@ -87,8 +87,9 @@ function drawFace(size) {
 }
 
 
-function drawChart(history, t) {
-  const W = 300, H = 84, PAD = 6;
+function drawChart(history, t, W, H) {
+  W = W || 300; H = H || 84;
+  const PAD = 6;
   const now = Date.now();
   const from = now - 24 * 60 * 60 * 1000;
   const pts = (history || []).filter((p) => p.ts >= from && p.ts <= now + 5 * 60 * 1000);
@@ -163,45 +164,57 @@ function buildWidget(data, family, param, avatarImg) {
   const used = data ? data.used_percent : null;
 
   if (family === "medium") {
-    const title = w.addText("Muse 週間使用率");
-    title.font = Font.semiboldSystemFont(13);
-    title.textColor = t.sub;
-    w.addSpacer(6);
-    const row = w.addStack();
-    row.layoutHorizontally();
-    row.centerAlignContent();
+    w.setPadding(12, 12, 10, 12);
+    const main = w.addStack();
+    main.layoutHorizontally();
+    const left = main.addStack();
+    left.layoutVertically();
+    left.size = new Size(142, 0);
+    const lrow = left.addStack();
+    lrow.layoutHorizontally();
+    lrow.centerAlignContent();
     if (avatarImg) {
-      const av = row.addImage(avatarImg);
-      av.imageSize = new Size(52, 52);
-      av.cornerRadius = 10;
+      const av = lrow.addImage(avatarImg);
+      av.imageSize = new Size(30, 30);
+      av.cornerRadius = 7;
     } else {
-      const face = row.addImage(drawFace(44));
-      face.imageSize = new Size(44, 44);
+      const face = lrow.addImage(drawFace(30));
+      face.imageSize = new Size(30, 30);
     }
-    row.addSpacer(10);
-    const big = row.addText(remaining != null ? `残り ${remaining}%` : "残り --%");
-    big.font = Font.boldSystemFont(34);
+    lrow.addSpacer(6);
+    const label = lrow.addText("Muse");
+    label.font = Font.semiboldSystemFont(12);
+    label.textColor = t.sub;
+    left.addSpacer(5);
+    const big = left.addText(remaining != null ? `残り ${remaining}%` : "残り --%");
+    big.font = Font.boldSystemFont(29);
     big.textColor = t.text;
-    w.addSpacer(8);
-    const bar = w.addImage(drawBar(remaining != null ? remaining : 0, 300, 14, t.barFg, t.barBg));
-    bar.imageSize = new Size(300, 14);
-    w.addSpacer(8);
-    const detail = w.addText(
-      data
-        ? `使用済み ${used}% ・ リセット ${data.reset_label} ・ 更新 ${data.updated_label}`
-        : "データを取得できませんでした"
-    );
-    detail.font = Font.systemFont(11);
-    detail.textColor = t.sub;
-    detail.lineLimit = 2;
-    w.addSpacer(6);
-    const cap2 = w.addText("24時間の使用率推移");
+    big.lineLimit = 1;
+    left.addSpacer(7);
+    const bar = left.addImage(drawBar(remaining != null ? remaining : 0, 140, 12, t.barFg, t.barBg));
+    bar.imageSize = new Size(140, 12);
+    left.addSpacer(7);
+    const d1 = left.addText(data ? `使用済み ${used}%` : "取得失敗");
+    d1.font = Font.systemFont(11);
+    d1.textColor = t.sub;
+    const d2 = left.addText(data ? `リセット ${data.reset_label}` : "");
+    d2.font = Font.systemFont(11);
+    d2.textColor = t.sub;
+    const d3 = left.addText(data ? `更新 ${data.updated_label}` : "");
+    d3.font = Font.systemFont(11);
+    d3.textColor = t.sub;
+    main.addSpacer(8);
+    const right = main.addStack();
+    right.layoutVertically();
+    right.size = new Size(158, 0);
+    const cap2 = right.addText("24時間の使用率推移");
     cap2.font = Font.semiboldSystemFont(11);
     cap2.textColor = t.sub;
-    w.addSpacer(2);
-    const chart = w.addImage(drawChart(data ? data.history : null, t));
-    chart.imageSize = new Size(300, 84);
+    right.addSpacer(3);
+    const chart = right.addImage(drawChart(data ? data.history : null, t, 158, 104));
+    chart.imageSize = new Size(158, 104);
   } else {
+    w.setPadding(10, 10, 10, 10);
     const row = w.addStack();
     row.layoutHorizontally();
     row.centerAlignContent();
