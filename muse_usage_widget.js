@@ -91,7 +91,8 @@ function drawChart(history, t, W, H) {
   W = W || 300; H = H || 84;
   const PAD = 6;
   const now = Date.now();
-  const from = now - 24 * 60 * 60 * 1000;
+  const HOUR = 60 * 60 * 1000;
+  const from = now - 24 * HOUR;
   const all = (history || []).slice().sort((a, b) => a.ts - b.ts);
   const ctx = new DrawContext();
   ctx.size = new Size(W, H);
@@ -105,23 +106,24 @@ function drawChart(history, t, W, H) {
   base.addLine(new Point(W - PAD, H - PAD));
   ctx.addPath(base);
   ctx.strokePath();
-  // 使用量 = 前回サンプルからの使用率の増分(%ポイント)
-  const bars = [];
+  // 使用量 = 1時間ごとの使用率の増分(%ポイント)を24本の棒で表示
+  const buckets = new Array(24).fill(0);
   for (let i = 0; i < all.length; i++) {
     const p = all[i];
     if (p.ts < from || p.ts > now + 5 * 60 * 1000) continue;
     const prev = i > 0 ? all[i - 1].used : p.used;
-    bars.push({ ts: p.ts, amt: Math.max(0, p.used - prev) });
+    const idx = Math.min(23, Math.floor((p.ts - from) / HOUR));
+    buckets[idx] += Math.max(0, p.used - prev);
   }
-  if (bars.length < 1) return ctx.getImage();
-  const maxAmt = Math.max(5, Math.max.apply(null, bars.map((b) => b.amt)));
-  const x = (ts) => PAD + (W - 2 * PAD) * (ts - from) / (24 * 60 * 60 * 1000);
-  const bw = Math.max(2, (W - 2 * PAD) / 24 - 2);
+  const maxAmt = Math.max(5, Math.max.apply(null, buckets));
+  const plotW = W - 2 * PAD;
+  const slot = plotW / 24;
+  const bw = Math.max(2, slot - 3);
   ctx.setFillColor(t.barFg);
-  bars.forEach((b) => {
-    const h = (H - 2 * PAD) * (b.amt / maxAmt);
-    if (h <= 0) return;
-    const r = new Rect(x(b.ts) - bw / 2, H - PAD - h, bw, h);
+  buckets.forEach((amt, i) => {
+    if (amt <= 0) return;
+    const h = (H - 2 * PAD) * (amt / maxAmt);
+    const r = new Rect(PAD + i * slot + (slot - bw) / 2, H - PAD - h, bw, h);
     const path = new Path();
     path.addRoundedRect(r, 1.5, 1.5);
     ctx.addPath(path);
@@ -129,7 +131,6 @@ function drawChart(history, t, W, H) {
   });
   return ctx.getImage();
 }
-
 function theme(param) {
   if (param === "3") {
     return {
