@@ -90,6 +90,7 @@ function drawFace(size) {
 function drawChart(history, t, W, H) {
   W = W || 300; H = H || 84;
   const PAD = 6;
+  const LABEL_H = 12;
   const now = Date.now();
   const HOUR = 60 * 60 * 1000;
   const from = now - 24 * HOUR;
@@ -98,12 +99,13 @@ function drawChart(history, t, W, H) {
   ctx.size = new Size(W, H);
   ctx.opaque = false;
   ctx.respectScreenScale = true;
+  const plotB = H - PAD - LABEL_H;
   // baseline
   ctx.setStrokeColor(t.barBg);
   ctx.setLineWidth(1);
   const base = new Path();
-  base.move(new Point(PAD, H - PAD));
-  base.addLine(new Point(W - PAD, H - PAD));
+  base.move(new Point(PAD, plotB));
+  base.addLine(new Point(W - PAD, plotB));
   ctx.addPath(base);
   ctx.strokePath();
   // 使用量 = 1時間ごとの使用率の増分(%ポイント)を24本の棒で表示
@@ -122,16 +124,25 @@ function drawChart(history, t, W, H) {
   ctx.setFillColor(t.barFg);
   buckets.forEach((amt, i) => {
     if (amt <= 0) return;
-    const h = (H - 2 * PAD) * (amt / maxAmt);
-    const r = new Rect(PAD + i * slot + (slot - bw) / 2, H - PAD - h, bw, h);
+    const h = (plotB - PAD) * (amt / maxAmt);
+    const r = new Rect(PAD + i * slot + (slot - bw) / 2, plotB - h, bw, h);
     const path = new Path();
     path.addRoundedRect(r, 1.5, 1.5);
     ctx.addPath(path);
     ctx.fillPath();
   });
+  // 横軸: 4時間ごとの時刻ラベル (hh)
+  ctx.setFont(Font.systemFont(8));
+  ctx.setTextColor(t.sub);
+  ctx.setTextAlignedCenter();
+  for (let i = 0; i < 24; i += 4) {
+    const d = new Date(from + i * HOUR);
+    const hh = ("0" + d.getHours()).slice(-2);
+    const cx = PAD + i * slot + slot / 2;
+    ctx.drawTextInRect(hh, new Rect(cx - 10, H - LABEL_H, 20, LABEL_H));
+  }
   return ctx.getImage();
-}
-function theme(param) {
+}function theme(param) {
   if (param === "3") {
     return {
       bg: new Color("#17181c"),
