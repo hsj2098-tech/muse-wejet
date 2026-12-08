@@ -92,37 +92,39 @@ function drawChart(history, t, W, H) {
   const PAD = 6;
   const now = Date.now();
   const from = now - 24 * 60 * 60 * 1000;
-  const pts = (history || []).filter((p) => p.ts >= from && p.ts <= now + 5 * 60 * 1000);
+  const all = (history || []).slice().sort((a, b) => a.ts - b.ts);
   const ctx = new DrawContext();
   ctx.size = new Size(W, H);
   ctx.opaque = false;
   ctx.respectScreenScale = true;
-  // 50% guide
+  // baseline
   ctx.setStrokeColor(t.barBg);
   ctx.setLineWidth(1);
-  const guide = new Path();
-  const gy = PAD + (H - 2 * PAD) * 0.5;
-  guide.move(new Point(PAD, gy));
-  guide.addLine(new Point(W - PAD, gy));
-  ctx.addPath(guide);
+  const base = new Path();
+  base.move(new Point(PAD, H - PAD));
+  base.addLine(new Point(W - PAD, H - PAD));
+  ctx.addPath(base);
   ctx.strokePath();
-  if (pts.length < 2) return ctx.getImage();
+  // 使用量 = 前回サンプルからの使用率の増分(%ポイント)
+  const bars = [];
+  for (let i = 0; i < all.length; i++) {
+    const p = all[i];
+    if (p.ts < from || p.ts > now + 5 * 60 * 1000) continue;
+    const prev = i > 0 ? all[i - 1].used : p.used;
+    bars.push({ ts: p.ts, amt: Math.max(0, p.used - prev) });
+  }
+  if (bars.length < 1) return ctx.getImage();
+  const maxAmt = Math.max(5, Math.max.apply(null, bars.map((b) => b.amt)));
   const x = (ts) => PAD + (W - 2 * PAD) * (ts - from) / (24 * 60 * 60 * 1000);
-  const y = (u) => PAD + (H - 2 * PAD) * (1 - Math.min(100, Math.max(0, u)) / 100);
-  const line = new Path();
-  pts.forEach((p, i) => {
-    const pt = new Point(x(p.ts), y(p.used));
-    if (i === 0) line.move(pt); else line.addLine(pt);
-  });
-  ctx.addPath(line);
-  ctx.setStrokeColor(t.barFg);
-  ctx.setLineWidth(2);
-  ctx.strokePath();
+  const bw = Math.max(2, (W - 2 * PAD) / 24 - 2);
   ctx.setFillColor(t.barFg);
-  pts.forEach((p) => {
-    const dot = new Path();
-    dot.addEllipse(new Rect(x(p.ts) - 2.5, y(p.used) - 2.5, 5, 5));
-    ctx.addPath(dot);
+  bars.forEach((b) => {
+    const h = (H - 2 * PAD) * (b.amt / maxAmt);
+    if (h <= 0) return;
+    const r = new Rect(x(b.ts) - bw / 2, H - PAD - h, bw, h);
+    const path = new Path();
+    path.addRoundedRect(r, 1.5, 1.5);
+    ctx.addPath(path);
     ctx.fillPath();
   });
   return ctx.getImage();
@@ -207,7 +209,7 @@ function buildWidget(data, family, param, avatarImg) {
     const right = main.addStack();
     right.layoutVertically();
     right.size = new Size(158, 0);
-    const cap2 = right.addText("24時間の使用率推移");
+    const cap2 = right.addText("24時間の使用量");
     cap2.font = Font.semiboldSystemFont(11);
     cap2.textColor = t.sub;
     right.addSpacer(3);
