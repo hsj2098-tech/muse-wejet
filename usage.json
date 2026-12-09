@@ -1,18 +1,10 @@
 {
-  "remaining_percent": 100,
-  "used_percent": 0,
+  "remaining_percent": 99,
+  "used_percent": 1,
   "reset_label": "12/16(水) 8:39",
-  "updated_label": "12/9 10:10",
+  "updated_label": "12/9 12:10",
   "plan_label": "free weekly",
   "history": [
-    {
-      "ts": 1796605863938,
-      "used": 94
-    },
-    {
-      "ts": 1796609461760,
-      "used": 94
-    },
     {
       "ts": 1796613060669,
       "used": 94
@@ -200,6 +192,14 @@
     {
       "ts": 1796778651758,
       "used": 0
+    },
+    {
+      "ts": 1796782246917,
+      "used": 0
+    },
+    {
+      "ts": 1796785842817,
+      "used": 1
     }
   ]
 }
